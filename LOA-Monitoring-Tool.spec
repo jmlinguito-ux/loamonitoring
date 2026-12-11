@@ -3,7 +3,11 @@ import os
 import sys
 from PyInstaller.utils.hooks import collect_all
 
-is_onedir = os.environ.get('LOA_BUILD_ONEDIR', '').strip().lower() in ('1', 'true', 'yes')
+IS_MAC = sys.platform == 'darwin'
+# A Mac .app is always a folder bundle (onefile .app bundles are not supported).
+is_onedir = IS_MAC or os.environ.get('LOA_BUILD_ONEDIR', '').strip().lower() in ('1', 'true', 'yes')
+mac_icon = os.environ.get('LOA_MAC_ICON', '').strip()
+app_version = os.environ.get('LOA_APP_VERSION', '').strip() or '0.0.0'
 dataverse_config = os.environ.get('LOA_DATAVERSE_CONFIG', '').strip()
 
 datas = [('web', 'web')]
@@ -17,8 +21,10 @@ hiddenimports = ['loa_engine', 'dataverse', 'app_paths', 'updater', 'openpyxl', 
 
 tmp_ret = collect_all('webview')
 datas += tmp_ret[0]; binaries += tmp_ret[1]
-# Windows only: skip the Android/Qt/GTK/Cocoa back-ends.
-hiddenimports += [m for m in tmp_ret[2] if not any(p in m for p in ('android', '.qt', '.gtk', '.cocoa', '.cef'))]
+# Keep only this platform's pywebview back-end: WinForms/WebView2 on Windows,
+# Cocoa/WebKit on macOS.
+_skip = ('android', '.qt', '.gtk', '.cef') + (('.winforms', '.edgechromium', '.mshtml') if IS_MAC else ('.cocoa',))
+hiddenimports += [m for m in tmp_ret[2] if not any(p in m for p in _skip)]
 
 tmp_ret = collect_all('velopack')
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
@@ -41,7 +47,9 @@ EXCLUDES = [
     'aiohttp', 'uvicorn', 'fastapi', 'starlette', 'websockets', 'mcp', 'authlib', 'joserfc', 'narwhals',
     'xlsxwriter', 'pygments', 'rich', 'markdown_it', 'joblib', 'fsspec', 'tkinter',
     'PyQt5', 'PyQt6', 'PySide2', 'PySide6', 'qtpy', 'gi', 'cefpython3',
-]
+] + (['clr', 'clr_loader', 'pythonnet'] if IS_MAC else [])
+
+exe_icon = (mac_icon or None) if IS_MAC else ('icon.ico' if os.path.exists('icon.ico') else None)
 
 a = Analysis(
     ['app.py'],
@@ -77,7 +85,7 @@ if is_onedir:
         target_arch=None,
         codesign_identity=None,
         entitlements_file=None,
-        icon='icon.ico' if os.path.exists('icon.ico') else None,
+        icon=exe_icon,
     )
     coll = COLLECT(
         exe,
@@ -88,6 +96,23 @@ if is_onedir:
         upx_exclude=[],
         name='LOA-Monitoring-Tool',
     )
+    if IS_MAC:
+        app = BUNDLE(
+            coll,
+            name='LOA Monitoring Tool.app',
+            icon=mac_icon or None,
+            bundle_identifier='com.jmli.loamonitoringtool',
+            version=app_version,
+            info_plist={
+                'CFBundleName': 'LOA Monitoring Tool',
+                'CFBundleDisplayName': 'LOA Monitoring Tool',
+                'CFBundleShortVersionString': app_version,
+                'CFBundleVersion': app_version,
+                'LSMinimumSystemVersion': '11.0',
+                'NSHighResolutionCapable': True,
+                'NSRequiresAquaSystemAppearance': False,
+            },
+        )
 else:
     exe = EXE(
         pyz,
@@ -108,5 +133,5 @@ else:
         target_arch=None,
         codesign_identity=None,
         entitlements_file=None,
-        icon='icon.ico' if os.path.exists('icon.ico') else None,
+        icon=exe_icon,
     )

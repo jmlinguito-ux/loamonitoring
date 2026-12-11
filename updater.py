@@ -11,6 +11,7 @@ copies are updated by installing the release's Setup.exe.
 
 from __future__ import annotations
 
+import sys
 import threading
 from typing import Callable, Optional
 
@@ -87,8 +88,9 @@ class UpdateService:
             self._manager = manager
             self._state["active"] = True
         except Exception:  # Velopack raises here for portable / unmanaged builds.
+            installer = "the .pkg installer" if sys.platform == "darwin" else "Setup.exe"
             self._state["message"] = (
-                "This copy was not installed with Setup.exe, so in-app updates are off."
+                f"This copy was not installed with {installer}, so in-app updates are off."
             )
 
     # -- state -------------------------------------------------------------

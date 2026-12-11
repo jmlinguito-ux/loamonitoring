@@ -20,6 +20,9 @@ def user_data_dir() -> str:
     """Writable, version-independent storage for settings and authentication."""
     if not getattr(sys, "frozen", False):
         return install_dir()
+    if sys.platform == "darwin":
+        # A Mac .app is read-only and replaced on update; keep data per user.
+        return os.path.join(os.path.expanduser("~"), "Library", "Application Support", APP_ID)
     local = os.environ.get("LOCALAPPDATA")
     if not local:
         local = os.path.join(os.path.expanduser("~"), "AppData", "Local")

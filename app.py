@@ -5284,8 +5284,12 @@ def _clear_web_cache(web_storage: str) -> None:
     """Drop WebView2's HTTP/code caches so edited web files load on the next start.
 
     Cookies, local storage and sign-in live elsewhere in the profile and are kept.
+    Windows only: on macOS WebKit keeps its cache outside this folder, and the
+    versioned app.js/style.css links already make it load new files.
     """
     import shutil
+    if sys.platform != 'win32':
+        return
     default_dir = os.path.join(web_storage, 'EBWebView', 'Default')
     for name in ('Cache', 'Code Cache', 'GPUCache', 'Service Worker'):
         target = os.path.join(default_dir, name)
