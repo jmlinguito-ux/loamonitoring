@@ -75,7 +75,12 @@ jobs:
           else
             echo "::error::App exited early"; cat launch-check/app.log; exit 1
           fi
-          tail -n 50 launch-check/app.log || true
+          echo "----- app output -----"; cat launch-check/app.log || true; echo "----- end app output -----"
+          # Small copy of the screenshot in the log, for checking without artifact downloads.
+          if [ -f launch-check/screen.png ]; then
+            sips -Z 1100 -s format jpeg -s formatOptions 60 launch-check/screen.png --out launch-check/screen-small.jpg >/dev/null
+            echo "SCREENSHOT_BEGIN"; base64 -i launch-check/screen-small.jpg | fold -w 1000; echo "SCREENSHOT_END"
+          fi
           ls -la Releases
 
       - uses: actions/upload-artifact@v4
