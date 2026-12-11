@@ -3831,6 +3831,7 @@ class Api:
 
         lock = threading.Lock()
         saved_count = 0
+        saved_rows = []
         errors = []
         now_str = datetime.now().strftime('%m/%d/%Y %I:%M %p')
         log_entries_to_save = []
@@ -3980,6 +3981,9 @@ class Api:
                             endorsed_ww = _endorsed_work_week(r)
                             r['work_week'] = endorsed_ww
                             r['Work Week'] = endorsed_ww
+                            # Sent back so the grid shows what was saved, including
+                            # Balance and % Paid recalculated from the new amounts.
+                            saved_rows.append(dict(r))
                             break
                     saved_logs.append(log_entry)
                     log_entries_to_save.append(log_entry)
@@ -4046,6 +4050,7 @@ class Api:
         return {
             'success': True,
             'saved_count': saved_count,
+            'records': saved_rows,
             'message': f"Saved {saved_count} updated record(s) to Master DB ({master_table}) and wrote {len(log_entries_to_save)} audit snapshot(s) to {logs_table}."
         }
 

@@ -2386,7 +2386,7 @@
     // Blank stays blank (as in Python): an account without a TCP has no % Paid, not 0%.
     if (val === null || val === undefined || String(val).trim() === '') return '';
     const s = String(val).trim();
-    const display = num => `${num.toLocaleString('en-US', { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 10 })}%`;
+    const display = num => `${num.toLocaleString('en-US', { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
     if (s.endsWith('%')) {
       const num = parseFloat(s.replace('%', '').trim());
       return isNaN(num) ? s : display(num);
@@ -2395,6 +2395,26 @@
     if (isNaN(num)) return s;
     // Stored % Paid is on a 0-100 scale: 0.5 means 0.50%, not 50%.
     return display(num);
+  }
+
+  // Unsaved % Paid shown to 2 decimals (94.34%) while the staged value keeps the
+  // one decimal Dataverse stores. Kept apart from stagedEdits so it is never saved.
+  const stagedPercentDisplayById = {};
+  function setStagedPercentDisplay(rowId, value) {
+    const text = formatPercent(value);
+    if (text) stagedPercentDisplayById[rowId] = text; else delete stagedPercentDisplayById[rowId];
+  }
+  function stagedPercentDisplay(rowId) {
+    return (state.stagedEdits[rowId] && state.stagedEdits[rowId]['cr63f_paid'] !== undefined) ? (stagedPercentDisplayById[rowId] || '') : '';
+  }
+
+  // The grid's calculated % Paid (row.__display_percent_paid) follows the row's
+  // current TCP and Deductible; without this it kept the figure from the old amounts.
+  function refreshDisplayPercent(rec) {
+    const tcp = parseFloat(String(rec['cr63f_totalcontractprice'] ?? rec['Total Contract Price'] ?? '').replace(/[^0-9.-]/g, ''));
+    const ded = parseFloat(String(rec['cr63f_totalpaymentdeductibletotcp'] ?? rec['Total Payment Deductible to TCP'] ?? '').replace(/[^0-9.-]/g, '')) || 0;
+    if (!(tcp > 0)) { delete rec.__display_percent_paid; return; }
+    rec.__display_percent_paid = String(parseFloat((ded / tcp * 100).toFixed(10)));
   }
 
   // A % Paid as Dataverse will store it: one decimal place (cr63f_paid precision 1).
@@ -3843,7 +3863,8 @@
     const id = row.__id;
     if (id && state.stagedEdits[id] && state.stagedEdits[id][col.key] !== undefined) {
       const val = state.stagedEdits[id][col.key];
-      return col.isPercent ? formatPercent(val) : val;
+      if (col.isPercent) return stagedPercentDisplay(id) || formatPercent(val);
+      return val;
     }
     if (col.isPercent && row.__display_percent_paid) {
       return formatPercent(row.__display_percent_paid);
@@ -4211,6 +4232,7 @@
     staged['Balance'] = balFmt;
     staged['cr63f_paid'] = pctFmt;
     staged['% Paid'] = pctFmt;
+    setStagedPercentDisplay(rowId, tcpBlank ? '' : (tcpNum > 0 ? String((dedNum / tcpNum) * 100) : (dedNum > 0 ? '100' : '0')));
 
     if (tdEl) {
       const tr = tdEl.closest('tr');
@@ -4218,7 +4240,7 @@
         const balInput = tr.querySelector('[data-col-key="cr63f_balance"] input');
         if (balInput) { balInput.value = balFmt ? formatPrice(balFmt) : ''; balInput.classList.add('modified'); }
         const pctInput = tr.querySelector('[data-col-key="cr63f_paid"] input');
-        if (pctInput) { pctInput.value = pctFmt; pctInput.classList.add('modified'); }
+        if (pctInput) { pctInput.value = stagedPercentDisplay(rowId) || pctFmt; pctInput.classList.add('modified'); }
       }
     }
   }
@@ -4322,6 +4344,7 @@
 
           state.stagedEdits[rowId]['cr63f_paid'] = formattedPct;
           state.stagedEdits[rowId]['% Paid'] = formattedPct;
+          setStagedPercentDisplay(rowId, lk.percent_paid_formatted || lk.percent_paid || '');
 
           if (tdEl) {
             const tr = tdEl.closest('tr');
@@ -4333,7 +4356,7 @@
               const balInput = tr.querySelector('[data-col-key="cr63f_balance"] input');
               if (balInput) { balInput.value = formatPrice(balFmt); balInput.classList.add('modified'); }
               const pctInput = tr.querySelector('[data-col-key="cr63f_paid"] input');
-              if (pctInput) { pctInput.value = formattedPct; pctInput.classList.add('modified'); }
+              if (pctInput) { pctInput.value = stagedPercentDisplay(rowId) || formatPercent(formattedPct); pctInput.classList.add('modified'); }
             }
           }
         }
@@ -4592,10 +4615,19 @@
         const res = await window.pywebview.api.save_staged_records(stagedList);
         if (res && res.success) {
           totalSaved += (res.saved_count ?? 0);
+          // Take each saved row as the app stored it, so Balance and % Paid show the
+          // values recalculated from the new TCP and Deductible, not the old ones.
+          const savedById = new Map((res.records || []).map(row => [row.__id, row]));
           stagedList.forEach(item => {
             const rec = state.records.find(r => r.__id === item.id);
-            if (rec) {
+            if (!rec) return;
+            const saved = savedById.get(item.id);
+            if (saved) {
+              Object.assign(rec, saved);
+              if (!saved.__display_percent_paid) delete rec.__display_percent_paid;
+            } else {
               Object.assign(rec, item.fields);
+              refreshDisplayPercent(rec);
             }
           });
         } else if (res && !res.success) {

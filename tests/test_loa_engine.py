@@ -61,7 +61,7 @@ class TestFinanceLookupEngine(unittest.TestCase):
         self.assertEqual(res["total_payment_deductible"], 500000.0)
         self.assertEqual(res["balance"], 1000000.0)
         self.assertEqual(res["balance_formatted"], "1,000,000.00")
-        self.assertEqual(res["percent_paid_formatted"], "33.3333333333%")
+        self.assertEqual(res["percent_paid_formatted"], "33.33%")
 
     def test_non_row_type_lookup(self):
         # When TYPE != "ROW", should look up AREA-INDEX in Area Index
@@ -114,7 +114,7 @@ class TestFinanceLookupEngine(unittest.TestCase):
         self.assertEqual(res["total_contract_price"], 3000000.0)
         self.assertEqual(res["total_payment_deductible"], 1000000.0)
         self.assertEqual(res["balance"], 2000000.0)
-        self.assertEqual(res["percent_paid_formatted"], "33.3333333333%")
+        self.assertEqual(res["percent_paid_formatted"], "33.33%")
 
     def test_title_fallback_preserves_title_prefix_number_segments(self):
         # Similar titles share a suffix, but the leading title-number segment

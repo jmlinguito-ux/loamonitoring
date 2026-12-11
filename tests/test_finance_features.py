@@ -125,7 +125,7 @@ class TestFinanceFeatures(unittest.TestCase):
         self.assertEqual(updated[0]["Total Contract Price"], "1,500,000.00")
         self.assertEqual(updated[0]["Total Payment Deductible to TCP"], "500,000.00")
         self.assertEqual(updated[0]["Balance"], "1,000,000.00")
-        self.assertEqual(updated[0]["__display_percent_paid"], "33.3333333333%")
+        self.assertEqual(updated[0]["__display_percent_paid"], "33.33%")
 
         # Rec 2: Matched via Area Index
         self.assertEqual(updated[1]["Total Contract Price"], "2,000,000.00")

@@ -232,16 +232,11 @@ def conversion_rank(status: Any) -> int:
 
 
 def format_calculated_percent(total_contract_price: Any, payment_deductible: Any) -> str:
-    """Display up to ten decimal places without rounding the underlying calculation."""
+    """% Paid for display, rounded to 2 decimal places (94.339... -> '94.34%')."""
     value = calculate_paid_percent(total_contract_price, payment_deductible)
     if value is None:
         return ''
-    displayed = format(value, '.10f').rstrip('0').rstrip('.')
-    if '.' not in displayed:
-        displayed += '.00'
-    elif len(displayed.split('.', 1)[1]) == 1:
-        displayed += '0'
-    return displayed + '%'
+    return f"{value.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)}%"
 
 
 def get_work_week_info(d: datetime) -> Tuple[str, datetime, datetime]:

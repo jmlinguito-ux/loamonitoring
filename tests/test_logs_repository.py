@@ -764,8 +764,8 @@ class TestLogsRepository(unittest.TestCase):
         }])
         result = engine.lookup(type_val='NON-ROW', index_no='', area_index_val='AI-1', title_mod_val='')
         self.assertTrue(result['matched'])
-        self.assertEqual(result['percent_paid_formatted'], '33.3333333333%')
-        self.assertEqual(format_calculated_percent('300', '100'), '33.3333333333%')
+        self.assertEqual(result['percent_paid_formatted'], '33.33%')
+        self.assertEqual(format_calculated_percent('300', '100'), '33.33%')
 
     def test_manual_audit_failure_restores_land_master_value(self):
         self.app.loa_records = [{
